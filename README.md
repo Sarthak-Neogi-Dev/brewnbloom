@@ -1,36 +1,46 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Brew and Bloom — FC Road, Pune
 
-## Getting Started
+A warm, neighbourhood cafe website built with Next.js 16 (App Router), React 19 and Tailwind CSS 4.
 
-First, run the development server:
+## Features
+
+**Customers**
+- Browse the full menu with category tabs, search and veg filter
+- Flip through an interactive history timeline (autoplay, arrows, keyboard, swipe)
+- See opening/closing hours with a live "Open now" status (IST)
+- Book a table with live time slots, capacity checks and confirmation codes
+- Browse coupons, copy codes and apply them when booking
+- Sign up, sign in, log out and manage bookings from `/account`
+
+**Admin (`/admin`)**
+- Add, edit, delete and hide menu items with prices
+- Set opening/closing hours and closed days
+- See all table bookings, filter/search and update statuses
+- Create, edit, pause and delete percentage or flat-₹ coupons with validity and usage caps
+
+## Getting started
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+bun install
+bun run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Demo admin login
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Field | Value |
+| --- | --- |
+| Email | `admin@brewnbloom.in` |
+| Password | `Bloom@2026` |
 
-## Learn More
+Override these before the first run with `ADMIN_EMAIL`, `ADMIN_PASSWORD` and `SESSION_SECRET` in `.env.local`. Data is auto-seeded into `data/store.json` on first run; delete that file to re-seed with new credentials or reset demo data.
 
-To learn more about Next.js, take a look at the following resources:
+## How it works
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- **Data**: `data/store.json` is a local JSON store written atomically with serialized access (`lib/store.ts`). Cached reads in `lib/data.ts` use Cache Components (`use cache`, `cacheLife`, `cacheTag`), and Server Actions call `updateTag` so admin edits appear immediately.
+- **Auth**: passwords are hashed with `scrypt` and sessions are HMAC-signed `httpOnly` cookies (`lib/crypto.ts`, `lib/auth.ts`). Every admin action re-verifies the admin role on the server.
+- **Bookings & coupons**: slots are generated from the configured hours with a 45-minute last-seating buffer and a 3-table-per-slot capacity. Coupons are validated server-side for active state, dates, guest count and usage limits, and are recorded on the booking for redemption at the cafe.
+- **Photos**: curated remote Unsplash URLs configured via `images.remotePatterns` in `next.config.ts`, with graceful CSS fallbacks if offline.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+> This local JSON store is intended for a single-instance cafe deployment or demo. For multi-instance production hosting, swap `lib/store.ts` for a database.
