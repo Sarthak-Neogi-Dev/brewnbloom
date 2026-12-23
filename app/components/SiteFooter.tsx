@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { BrandMark } from "@/app/components/BrandMark";
+import { CAFE } from "@/lib/cafe-info";
 import { NAV_LINKS } from "@/lib/nav";
 
 export function SiteFooter() {
@@ -41,12 +42,12 @@ export function SiteFooter() {
             Shivajinagar, Pune 411004
           </p>
           <p className="mt-3 text-sm text-cream/75">
-            <a href="tel:+912025551234" className="transition hover:text-white">
-              +91 20 2555 1234
+            <a href={CAFE.phoneHref} className="transition hover:text-white">
+              {CAFE.phone}
             </a>
             <br />
-            <a href="mailto:hello@brewnbloom.in" className="transition hover:text-white">
-              hello@brewnbloom.in
+            <a href={`mailto:${CAFE.email}`} className="transition hover:text-white">
+              {CAFE.email}
             </a>
           </p>
           <Link

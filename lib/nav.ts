@@ -5,4 +5,5 @@ export const NAV_LINKS = [
   { href: "/hours", label: "Hours" },
   { href: "/coupons", label: "Offers" },
   { href: "/book", label: "Book a Table" },
+  { href: "/chat", label: "Chat" },
 ] as const;

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { DM_Sans, Fraunces } from "next/font/google";
 import { SiteFooter } from "@/app/components/SiteFooter";
+import { ChatWidget } from "@/app/components/ChatWidget";
 import { SiteHeader } from "@/app/components/SiteHeader";
 import "./globals.css";
 
@@ -32,6 +33,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <SiteHeader />
         {children}
         <SiteFooter />
+        <ChatWidget />
       </body>
     </html>
   );

@@ -5,6 +5,7 @@ import { io } from "next/cache";
 import { BookingForm } from "@/app/components/BookingForm";
 import { Photo } from "@/app/components/Photo";
 import { getCurrentUser } from "@/lib/auth";
+import { CAFE } from "@/lib/cafe-info";
 import { puneTodayStr } from "@/lib/hours";
 import { PHOTOS } from "@/lib/seed";
 
@@ -108,7 +109,7 @@ export default function BookPage({
               <li>• Reservations are held for 15 minutes past your slot.</li>
               <li>• Last seating is 45 minutes before closing.</li>
               <li>• Coupons are redeemed against your bill at the cafe.</li>
-              <li>• Need a bigger table? Call us at +91 20 2555 1234.</li>
+              <li>• Need a bigger table? Call us at {CAFE.phone}.</li>
             </ul>
           </div>
           <div className="overflow-hidden rounded-3xl">
