@@ -9,6 +9,7 @@ import {
   UserModel,
 } from "@/lib/models";
 import { ensureSeeded } from "@/lib/mongodb";
+import { createSeedData } from "@/lib/seed";
 import type {
   Booking,
   BookingStatus,
@@ -19,7 +20,13 @@ import type {
   Weekday,
 } from "@/lib/types";
 
+function isBuildPhase(): boolean {
+  return process.env.NEXT_PHASE === "phase-production-build";
+}
+
 async function db(): Promise<void> {
+  // Static prerendering at build time should not require a live database.
+  if (isBuildPhase()) return;
   await ensureSeeded();
 }
 
@@ -61,6 +68,7 @@ export async function createUser(user: User): Promise<User | null> {
 
 export async function listMenu(): Promise<MenuItem[]> {
   await db();
+  if (isBuildPhase()) return createSeedData().menu;
   const docs = await MenuItemModel.find().sort({ _id: 1 }).lean();
   return docs.map((doc) => toPlain<MenuItem>(doc));
 }
@@ -83,6 +91,7 @@ export async function deleteMenuItem(id: string): Promise<void> {
 
 export async function listHours(): Promise<DayHours[]> {
   await db();
+  if (isBuildPhase()) return createSeedData().hours;
   const docs = await DayHoursModel.find().lean();
   const rows = docs.map((doc) => ({
     day: String(doc._id) as Weekday,
@@ -116,6 +125,7 @@ export async function replaceHours(hours: DayHours[]): Promise<void> {
 
 export async function listCoupons(): Promise<Coupon[]> {
   await db();
+  if (isBuildPhase()) return createSeedData().coupons;
   const docs = await CouponModel.find().sort({ _id: 1 }).lean();
   return docs.map((doc) => toPlain<Coupon>(doc));
 }
@@ -168,6 +178,7 @@ export async function deleteCoupon(id: string): Promise<void> {
 
 export async function listBookings(): Promise<Booking[]> {
   await db();
+  if (isBuildPhase()) return [];
   const docs = await BookingModel.find().sort({ createdAt: -1, _id: -1 }).lean();
   return docs.map((doc) => toPlain<Booking>(doc));
 }

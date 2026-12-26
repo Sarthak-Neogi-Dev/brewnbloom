@@ -85,8 +85,12 @@ export async function POST(request: Request) {
       if (request.signal.aborted) break;
       openaiText += delta;
     }
-  } catch {
-    // OpenAI unavailable or timed out: use the local answer.
+  } catch (error) {
+    // OpenAI unavailable, misconfigured or timed out: use the local answer.
+    console.error(
+      "[chat] OpenAI request failed; serving local fallback:",
+      error instanceof Error ? error.message : error,
+    );
   }
 
   const source = openaiText.trim().length > 0 ? "openai" : "fallback";
