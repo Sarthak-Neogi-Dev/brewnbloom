@@ -30,6 +30,27 @@ async function db(): Promise<void> {
   await ensureSeeded();
 }
 
+/**
+ * Catalog reads power public pages and chat context. During builds or a
+ * database outage, serve static seed data so they never break the site.
+ */
+async function readCatalog<T>(
+  label: string,
+  load: () => Promise<T>,
+  fallback: () => T,
+): Promise<T> {
+  if (isBuildPhase()) return fallback();
+  try {
+    return await load();
+  } catch (error) {
+    console.error(
+      `[db] ${label} unavailable; serving seed data:`,
+      error instanceof Error ? error.message : error,
+    );
+    return fallback();
+  }
+}
+
 function isDuplicateKey(error: unknown): boolean {
   return (
     typeof error === "object" &&
@@ -67,10 +88,15 @@ export async function createUser(user: User): Promise<User | null> {
 // --- Menu ---
 
 export async function listMenu(): Promise<MenuItem[]> {
-  await db();
-  if (isBuildPhase()) return createSeedData().menu;
-  const docs = await MenuItemModel.find().sort({ _id: 1 }).lean();
-  return docs.map((doc) => toPlain<MenuItem>(doc));
+  return readCatalog(
+    "menu",
+    async () => {
+      await db();
+      const docs = await MenuItemModel.find().sort({ _id: 1 }).lean();
+      return docs.map((doc) => toPlain<MenuItem>(doc));
+    },
+    () => createSeedData().menu,
+  );
 }
 
 export async function upsertMenuItem(item: MenuItem): Promise<void> {
@@ -90,16 +116,21 @@ export async function deleteMenuItem(id: string): Promise<void> {
 // --- Hours ---
 
 export async function listHours(): Promise<DayHours[]> {
-  await db();
-  if (isBuildPhase()) return createSeedData().hours;
-  const docs = await DayHoursModel.find().lean();
-  const rows = docs.map((doc) => ({
-    day: String(doc._id) as Weekday,
-    open: String(doc.open),
-    close: String(doc.close),
-    closed: Boolean(doc.closed),
-  }));
-  return rows.sort((a, b) => WEEKDAYS.indexOf(a.day) - WEEKDAYS.indexOf(b.day));
+  return readCatalog(
+    "hours",
+    async () => {
+      await db();
+      const docs = await DayHoursModel.find().lean();
+      const rows = docs.map((doc) => ({
+        day: String(doc._id) as Weekday,
+        open: String(doc.open),
+        close: String(doc.close),
+        closed: Boolean(doc.closed),
+      }));
+      return rows.sort((a, b) => WEEKDAYS.indexOf(a.day) - WEEKDAYS.indexOf(b.day));
+    },
+    () => createSeedData().hours,
+  );
 }
 
 export async function replaceHours(hours: DayHours[]): Promise<void> {
@@ -124,10 +155,15 @@ export async function replaceHours(hours: DayHours[]): Promise<void> {
 // --- Coupons ---
 
 export async function listCoupons(): Promise<Coupon[]> {
-  await db();
-  if (isBuildPhase()) return createSeedData().coupons;
-  const docs = await CouponModel.find().sort({ _id: 1 }).lean();
-  return docs.map((doc) => toPlain<Coupon>(doc));
+  return readCatalog(
+    "coupons",
+    async () => {
+      await db();
+      const docs = await CouponModel.find().sort({ _id: 1 }).lean();
+      return docs.map((doc) => toPlain<Coupon>(doc));
+    },
+    () => createSeedData().coupons,
+  );
 }
 
 export async function findCouponByCode(code: string): Promise<Coupon | null> {
