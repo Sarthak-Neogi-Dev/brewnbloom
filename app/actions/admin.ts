@@ -4,8 +4,17 @@ import { updateTag } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { CACHE_TAGS } from "@/lib/data";
 import { timeToMinutes, WEEKDAYS } from "@/lib/hours";
+import {
+  deleteCoupon,
+  deleteMenuItem,
+  findCouponById,
+  findCouponByCode,
+  replaceHours,
+  setBookingStatus,
+  upsertCoupon,
+  upsertMenuItem,
+} from "@/lib/repository";
 import { PHOTOS } from "@/lib/seed";
-import { writeStore } from "@/lib/store";
 import type {
   ActionState,
   BookingStatus,
@@ -55,25 +64,17 @@ export async function saveMenuItemAction(
   }
   if (description.length < 5) return { error: "Please add a short description." };
 
-  await writeStore((store) => {
-    const item: MenuItem = {
-      id: id || `m-${crypto.randomUUID()}`,
-      name,
-      category,
-      price: Math.round(price),
-      description: description.slice(0, 300),
-      tags,
-      image,
-      available,
-    };
-    if (id) {
-      const index = store.menu.findIndex((m) => m.id === id);
-      if (index >= 0) store.menu[index] = item;
-      else store.menu.push(item);
-    } else {
-      store.menu.push(item);
-    }
-  });
+  const item: MenuItem = {
+    id: id || `m-${crypto.randomUUID()}`,
+    name,
+    category,
+    price: Math.round(price),
+    description: description.slice(0, 300),
+    tags,
+    image,
+    available,
+  };
+  await upsertMenuItem(item);
 
   updateTag(CACHE_TAGS.menu);
   return { success: id ? "Menu item updated." : "Menu item added." };
@@ -82,9 +83,7 @@ export async function saveMenuItemAction(
 export async function deleteMenuItemAction(formData: FormData): Promise<void> {
   await requireAdmin();
   const id = text(formData, "id");
-  await writeStore((store) => {
-    store.menu = store.menu.filter((m) => m.id !== id);
-  });
+  await deleteMenuItem(id);
   updateTag(CACHE_TAGS.menu);
 }
 
@@ -108,9 +107,7 @@ export async function saveHoursAction(
     nextHours.push({ day: day as Weekday, open, close, closed });
   }
 
-  await writeStore((store) => {
-    store.hours = nextHours;
-  });
+  await replaceHours(nextHours);
   updateTag(CACHE_TAGS.hours);
   return { success: "Opening hours saved." };
 }
@@ -121,19 +118,7 @@ export async function updateBookingStatusAction(formData: FormData): Promise<voi
   const status = text(formData, "status") as BookingStatus;
   if (!["pending", "confirmed", "cancelled"].includes(status)) return;
 
-  await writeStore((store) => {
-    const booking = store.bookings.find((b) => b.id === id);
-    if (!booking || booking.status === status) return;
-    const wasCancelled = booking.status === "cancelled";
-    booking.status = status;
-    if (booking.couponCode) {
-      const coupon = store.coupons.find((c) => c.code === booking.couponCode);
-      if (coupon) {
-        if (status === "cancelled" && !wasCancelled) coupon.usedCount = Math.max(0, coupon.usedCount - 1);
-        if (status !== "cancelled" && wasCancelled) coupon.usedCount += 1;
-      }
-    }
-  });
+  await setBookingStatus(id, status);
 
   updateTag(CACHE_TAGS.bookings);
   updateTag(CACHE_TAGS.coupons);
@@ -181,46 +166,36 @@ export async function saveCouponAction(
     return { error: "Maximum uses must be a positive number." };
   }
 
-  const result = await writeStore((store) => {
-    const existing = id
-      ? store.coupons.find((c) => c.id === id)
-      : store.coupons.find((c) => c.code === code);
-    if (existing && existing.id !== id) {
-      return { error: "A coupon with that code already exists." };
-    }
-    const coupon: Coupon = {
-      id: existing?.id ?? `c-${crypto.randomUUID()}`,
-      code,
-      title,
-      description: description.slice(0, 300),
-      type,
-      value: Math.round(value),
-      maxDiscount: type === "percent" ? maxDiscount : null,
-      minGuests,
-      startDate,
-      endDate,
-      maxUses,
-      usedCount: existing?.usedCount ?? 0,
-      active,
-    };
-    if (existing) {
-      store.coupons[store.coupons.indexOf(existing)] = coupon;
-    } else {
-      store.coupons.push(coupon);
-    }
-    return { success: existing ? "Coupon updated." : "Coupon created." };
-  });
-
-  if ("error" in result) return { error: result.error };
+  const existing = id
+    ? await findCouponById(id)
+    : await findCouponByCode(code);
+  if (existing && existing.id !== id) {
+    return { error: "A coupon with that code already exists." };
+  }
+  const coupon: Coupon = {
+    id: existing?.id ?? `c-${crypto.randomUUID()}`,
+    code,
+    title,
+    description: description.slice(0, 300),
+    type,
+    value: Math.round(value),
+    maxDiscount: type === "percent" ? maxDiscount : null,
+    minGuests,
+    startDate,
+    endDate,
+    maxUses,
+    usedCount: existing?.usedCount ?? 0,
+    active,
+  };
+  const result = await upsertCoupon(coupon);
+  if (result.error) return { error: result.error };
   updateTag(CACHE_TAGS.coupons);
-  return { success: result.success };
+  return { success: existing ? "Coupon updated." : "Coupon created." };
 }
 
 export async function deleteCouponAction(formData: FormData): Promise<void> {
   await requireAdmin();
   const id = text(formData, "id");
-  await writeStore((store) => {
-    store.coupons = store.coupons.filter((c) => c.id !== id);
-  });
+  await deleteCoupon(id);
   updateTag(CACHE_TAGS.coupons);
 }

@@ -1,4 +1,5 @@
 import { hashPassword } from "@/lib/crypto";
+import { getAdminSeedCredentials } from "@/lib/env";
 import type { Coupon, DayHours, MenuItem, StoreData, StorySlide } from "@/lib/types";
 
 const photo = (id: string, w = 900) =>
@@ -355,8 +356,7 @@ const COUPONS: Coupon[] = [
 ];
 
 export function createSeedData(): StoreData {
-  const adminEmail = (process.env.ADMIN_EMAIL || "admin@brewnbloom.in").toLowerCase();
-  const adminPassword = process.env.ADMIN_PASSWORD || "Bloom@2026";
+  const { email: adminEmail, password: adminPassword } = getAdminSeedCredentials();
   return {
     users: [
       {

@@ -1,6 +1,6 @@
 import { getCafeKnowledge } from "@/lib/chat-context";
 import { getLocalAnswer } from "@/lib/chat-fallback";
-import { isOllamaAvailable, streamOllamaChat, type ChatMessage } from "@/lib/ollama";
+import { isOpenAIConfigured, streamOpenAIChat, type ChatMessage } from "@/lib/openai";
 
 const MAX_MESSAGE_LENGTH = 500;
 const MAX_HISTORY_ITEMS = 10;
@@ -63,11 +63,8 @@ export async function POST(request: Request) {
     });
   }
 
-  const ollamaBaseUrl =
-    process.env.OLLAMA_BASE_URL || "http://localhost:11434";
-
-  // When Ollama is not reachable, serve the local answer directly.
-  if (!(await isOllamaAvailable(ollamaBaseUrl))) {
+  // Without an API key, serve the local answer directly.
+  if (!isOpenAIConfigured()) {
     return new Response(`${local.text}\n`, {
       headers: {
         "content-type": "text/plain; charset=utf-8",
@@ -76,26 +73,24 @@ export async function POST(request: Request) {
     });
   }
 
-  // Consume the Ollama stream first so we can set the correct
-  // X-Chat-Source header (ollama vs fallback) before responding.
-  let ollamaText = "";
+  // Consume the OpenAI stream first so we can set the correct
+  // X-Chat-Source header (openai vs fallback) before responding.
+  let openaiText = "";
   try {
-    for await (const delta of streamOllamaChat({
-      baseUrl: ollamaBaseUrl,
-      model: process.env.OLLAMA_MODEL || "llama3.2",
+    for await (const delta of streamOpenAIChat({
       systemPrompt: knowledge.systemPrompt,
       messages: [...historyOk, { role: "user", content: message }],
       signal: request.signal,
     })) {
       if (request.signal.aborted) break;
-      ollamaText += delta;
+      openaiText += delta;
     }
   } catch {
-    // Ollama unavailable or timed out: use the local answer.
+    // OpenAI unavailable or timed out: use the local answer.
   }
 
-  const source = ollamaText.trim().length > 0 ? "ollama" : "fallback";
-  const text = source === "ollama" ? ollamaText : local.text;
+  const source = openaiText.trim().length > 0 ? "openai" : "fallback";
+  const text = source === "openai" ? openaiText : local.text;
   return new Response(text.endsWith("\n") ? text : text + "\n", {
     headers: {
       "content-type": "text/plain; charset=utf-8",

@@ -2,8 +2,9 @@ import "server-only";
 
 import { io } from "next/cache";
 import { cookies } from "next/headers";
+import { getSessionSecret } from "@/lib/env";
+import { getUserById } from "@/lib/repository";
 import type { PublicUser, SessionPayload, User } from "@/lib/types";
-import { readStore } from "@/lib/store";
 import {
   createSessionToken,
   hashPassword,
@@ -16,12 +17,8 @@ const SESSION_DAYS = 7;
 
 export { hashPassword, verifyPassword };
 
-function getSecret(): string {
-  return process.env.SESSION_SECRET || "brewnbloom-local-dev-secret-change-me";
-}
-
 export async function setSessionCookie(payload: SessionPayload): Promise<void> {
-  const token = createSessionToken(payload, getSecret());
+  const token = createSessionToken(payload, getSessionSecret());
   const expiresAt = new Date(payload.expiresAt);
   const store = await cookies();
   store.set(SESSION_COOKIE, token, {
@@ -42,7 +39,7 @@ export async function getSession(): Promise<SessionPayload | null> {
   const store = await cookies();
   const payload = parseSessionToken<SessionPayload>(
     store.get(SESSION_COOKIE)?.value,
-    getSecret(),
+    getSessionSecret(),
   );
   if (!payload?.userId || !payload.role || !payload.expiresAt) return null;
   await io();
@@ -53,8 +50,7 @@ export async function getSession(): Promise<SessionPayload | null> {
 export async function getCurrentUser(): Promise<PublicUser | null> {
   const session = await getSession();
   if (!session) return null;
-  const store = await readStore();
-  const user = store.users.find((u) => u.id === session.userId);
+  const user = await getUserById(session.userId);
   if (!user) return null;
   return { id: user.id, name: user.name, email: user.email, role: user.role };
 }

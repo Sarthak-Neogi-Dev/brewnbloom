@@ -8,7 +8,7 @@ import {
   setSessionCookie,
   verifyPassword,
 } from "@/lib/auth";
-import { readStore, writeStore } from "@/lib/store";
+import { createUser, getUserByEmail } from "@/lib/repository";
 import type { ActionState } from "@/lib/types";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -32,25 +32,20 @@ export async function signupAction(
   if (password.length < 8) errors.password = "Password must be at least 8 characters.";
   if (Object.keys(errors).length) return { errors };
 
-  const result = await writeStore((store) => {
-    if (store.users.some((u) => u.email === email)) {
-      return { error: "An account with this email already exists. Try signing in." };
-    }
-    const user = {
-      id: `u-${crypto.randomUUID()}`,
-      name,
-      email,
-      passwordHash: hashPassword(password),
-      role: "customer" as const,
-      createdAt: new Date().toISOString(),
-    };
-    store.users.push(user);
-    return { userId: user.id };
+  const userId = `u-${crypto.randomUUID()}`;
+  const user = await createUser({
+    id: userId,
+    name,
+    email,
+    passwordHash: hashPassword(password),
+    role: "customer",
+    createdAt: new Date().toISOString(),
   });
+  if (!user) {
+    return { error: "An account with this email already exists. Try signing in." };
+  }
 
-  if ("error" in result) return { error: result.error };
-
-  await setSessionCookie({ userId: result.userId, role: "customer", expiresAt: sessionExpiry() });
+  await setSessionCookie({ userId: user.id, role: "customer", expiresAt: sessionExpiry() });
   redirect("/account");
 }
 
@@ -65,8 +60,7 @@ export async function loginAction(
     return { error: "Please enter your email and password." };
   }
 
-  const store = await readStore();
-  const user = store.users.find((u) => u.email === email);
+  const user = await getUserByEmail(email);
   if (!user || !verifyPassword(password, user.passwordHash)) {
     return { error: "Incorrect email or password." };
   }

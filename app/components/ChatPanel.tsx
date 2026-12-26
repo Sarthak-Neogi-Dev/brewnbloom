@@ -7,7 +7,7 @@ interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   content: string;
-  source?: "ollama" | "fallback" | "referral";
+  source?: "openai" | "fallback" | "referral";
 }
 
 const SUGGESTIONS = [
@@ -112,7 +112,7 @@ export function ChatPanel({ fullPage = false }: { fullPage?: boolean }) {
     }
 
     const source = (response.headers.get("x-chat-source") ?? "fallback") as
-      | "ollama"
+      | "openai"
       | "fallback"
       | "referral";
     const assistantId = nextId();
@@ -185,8 +185,8 @@ export function ChatPanel({ fullPage = false }: { fullPage?: boolean }) {
                 <p className="whitespace-pre-wrap">{renderContent(m.content)}</p>
                 {m.role === "assistant" && m.source && (
                   <p className="mt-1 text-[10px] font-semibold uppercase tracking-wider text-cocoa/50">
-                    {m.source === "ollama"
-                      ? "From local AI"
+                    {m.source === "openai"
+                      ? "From OpenAI"
                       : m.source === "referral"
                         ? "Cafe information"
                         : "Offline assistant"}
